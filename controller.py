@@ -40,6 +40,20 @@ def pair(ids, body):
     return 'Completed '+op+' of '+name+'. Start both clones from Proxmox when ready.'
 
 
+def storage():
+    try:
+        result = subprocess.run(['ssh','-T','-oBatchMode=yes','-oStrictHostKeyChecking=yes',
+                                 '-oConnectTimeout=6','desk-b','python3','-'],
+                                input=Path(__file__).with_name('storage.py').read_bytes(),
+                                capture_output=True,timeout=20,check=True)
+        code = result.stdout.strip()
+        if re.fullmatch(rb'LVM1-[01?]{16}',code):
+            return 200,code
+    except (OSError,subprocess.SubprocessError):
+        pass
+    return 503,b'Check the desk-b SSH alias, key, python3 and single 4 GiB disk. Offline mode works without SSH.'
+
+
 class Handler(BaseHTTPRequestHandler):
     def reply(self, code, data, mime='text/plain'):
         self.send_response(code)
@@ -57,7 +71,7 @@ class Handler(BaseHTTPRequestHandler):
         self.reply(200,PAGE,'text/html')
 
     def do_POST(self):
-        if (self.path != '/checkpoint' or self.headers.get('Host') != HOST
+        if (self.path not in ('/checkpoint','/storage') or self.headers.get('Host') != HOST
                 or self.headers.get('Origin') != 'http://'+HOST
                 or not hmac.compare_digest(self.headers.get('X-Desk','').encode(),TOKEN.encode())):
             return self.reply(403,b'Denied')
@@ -65,7 +79,12 @@ class Handler(BaseHTTPRequestHandler):
             size = int(self.headers.get('Content-Length','0'))
             if not 0 < size < 80:
                 raise ValueError('Invalid length')
-            msg = pair(sys.argv[1:],self.rfile.read(size).decode('ascii'))
+            body=self.rfile.read(size).decode('ascii')
+            if self.path=='/storage':
+                if body!='storage':
+                    raise ValueError('Unexpected request')
+                return self.reply(*storage())
+            msg = pair(sys.argv[1:],body)
         except ValueError as e:
             return self.reply(400,str(e).encode())
         except (OSError,subprocess.SubprocessError):
@@ -74,8 +93,8 @@ class Handler(BaseHTTPRequestHandler):
 
 
 if __name__ == '__main__':
-    if len(sys.argv) != 3:
+    if len(sys.argv) not in (1,3):
         sys.exit('Usage: python controller.py A_ID B_ID')
     with HTTPServer(('127.0.0.1',8731),Handler) as server:
-        webbrowser.open('http://'+HOST+'/#'+TOKEN)
+        webbrowser.open('http://'+HOST+'/'+('?snapshots' if len(sys.argv)==3 else '')+'#'+TOKEN)
         server.serve_forever()

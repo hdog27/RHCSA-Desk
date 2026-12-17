@@ -38,7 +38,7 @@ h3{font-size:16px;margin:18px 0 5px}pre{margin:7px 0 14px;line-height:1.6}#lesso
 <div class=row><button id=startExam class=primary>Start practice exam</button><button id=endExam>Finish &amp; review</button></div>
 <div id=paperBox hidden><select id=qpick aria-label="Exam question"></select>
 <article class=box><div id=where class=stage></div><h2 id=question></h2><p id=goal></p>
-<details id=clue><summary>Hint</summary><p id=qhint></p></details>
+<div id=mockDisk></div><details id=clue><summary>Hint</summary><p id=qhint></p></details>
 <details id=worked><summary>Show solution</summary><div id=ans></div></details>
 <div class=row><button id=prevQ>← Back</button><button id=nextQ>Next →</button><button id=flagQ class=push>Revisit</button><button id=doneQ class=primary>Done</button></div></article></div>
 </section>
@@ -65,6 +65,27 @@ const levels=['All levels','Easy','Intermediate','Hard']
 let level=0,focusMode=false
 const esc=v=>String(v).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
 function block(label,lines){return '<div class=stage>'+esc(label)+'</div><pre>'+esc(lines)+'</pre>'}
+function storageCard(id){
+ const sets={66:[0,1,2],67:[3],68:[3,4],69:[4,5,6],70:[7,8],71:[9,10],74:[8,11],77:[12,13,14,15],116:[0,1,2,3,4,5,7,8,9,10,11]}
+ if(!Object.hasOwn(sets,id))return ''
+ const enabled=location.hostname==='127.0.0.1'&&location.port==='8731'&&location.hash.length>1
+ return '<details><summary>Check my work · LVM</summary><p>Use the current result from VM B. Checks read storage state. They cannot prove a reboot or preservation of earlier files.</p>'+(enabled?'<button onclick="checkDisk(this,'+id+',true)">Check desk-b over SSH</button>':'')+'<p>Offline? Run <code>sudo python3 storage.py</code> in the project folder on B. Paste the short result here.</p><input placeholder="LVM1-…" aria-label="Storage result"> <button onclick="checkDisk(this,'+id+',false)">Read result</button><pre role=status data-ids="'+sets[id].join(',')+'">Waiting for a result</pre></details>'
+}
+async function checkDisk(btn,id,remote){
+ const parent=btn.parentElement,output=parent.querySelector('pre'),labels=['GPT disk','2 GiB partition','Linux LVM type','Physical volume','deskvg group','data LV','512 MiB initial size','XFS format','XFS mounted on /mnt/deskdata','768 MiB final size','Filesystem grew past 512 MiB','XFS UUID entry in fstab','128 MiB swap LV','Swap signature','Swap active','Swap UUID entry in fstab']
+ let value=parent.querySelector('input').value.trim()
+ if(remote){
+   output.textContent='Reading desk-b…'
+   try{
+    const r=await fetch('/storage',{method:'POST',headers:{'X-Desk':location.hash.slice(1)},body:'storage'})
+    value=(await r.text()).trim()
+    if(!r.ok){output.textContent=value;return}
+   }catch{output.textContent='Controller unavailable. Use the offline option.';return}
+ }
+ if(!/^LVM1-[01?]{16}$/.test(value)){output.textContent='Enter the full LVM1 result from VM B.';return}
+ output.textContent=output.dataset.ids.split(',').map(n=>({'1':'✓ Pass','0':'✗ Check','?':'– Unknown'})[value[5+Number(n)]]+'   '+labels[n]).join('\n')+(value.includes('?')?'\nRun locally with sudo to inspect an empty volume group.':'')
+}
+
 function solution(n){
  let [t,title,goal,cmd,hint,answer,why,d,check,script]=D[n]
  if(script)return block('1 · In the terminal','vi '+script[0])+'<p>Press i to type. Use a new file or replace its previous exercise text.</p>'+block('2 · Inside vi',answer)+'<p>Press Esc, type <code>:wq</code> and press Enter to save and leave.</p>'+block('3 · Back in the terminal',script[1])+block('What to expect',check)+'<h3>How it works</h3><p>'+esc(why)+'</p>'
@@ -121,7 +142,7 @@ function go(t,n){state.topic=t;queue=list(t);i=n??state.pos[t];if(!queue.include
  if(i==null&&t==='Bookmarks'){$('card').innerHTML='<h1>No bookmarks yet</h1><p>Choose ☆ Bookmark on any exercise to keep it here, even after you finish it.</p><button onclick="go(sets[0])">Browse basics</button>';return}
  if(i==null){$('card').innerHTML='<h1>Review queue clear</h1><p>Show a solution or mark a task Revisit to add it here.</p><button onclick="go(sets[0])">Back to basics</button>';return}
  let [topic,title,prompt,cmd,hint,answer,why]=D[i], j=queue.indexOf(i),a=stat(i)
- $('card').innerHTML=`<div class=row><span class=label>${topic} &nbsp; / &nbsp; ${j+1} of ${queue.length}</span><span class="tag push" id=badge></span><button id=star></button></div><div class=bar><div style="width:${100*queue.filter(done).length/queue.length}%"></div></div><span id=level class=stage>${levels[D[i][7]]}</span><h1>${title}</h1>${topic==='Scripting'?'<p class=lab>Work in ~/rhcsa-desk · Write each script in vi</p>':''}${['LVM & disks','Filesystems','Boot & maintenance','Network & SSH','Software','Firewall & SELinux','Mixed practice','Users & security','Services'].includes(topic)&&D[i][7]>1?'<div class=risk>Disposable lab VM only · Snapshot first. '+(['LVM & disks','Filesystems'].includes(topic)||title.includes('storage')?'Verify the spare disk in Proxmox. Formatting erases data. Follow the storage tasks in order.':'Read the prerequisites and substitute your own values.')+'</div>':''}<p id=prompt></p><details><summary>Hint</summary><div class=hint id=hint></div></details><details id=sol><summary>Show solution</summary><div id=lesson>${solution(i)}</div>${title==='Search account records'?`<hr><h3>Save the matches to a practice file</h3><p><b>One arrow replaces. Two arrows add more.</b> Both create the file if it’s missing.</p><b>1. Replace the contents of accounts.txt</b><pre>grep nologin /etc/passwd &gt; accounts.txt</pre><p>Only the matching lines go into accounts.txt. Anything previously in that file is erased.</p><b>2. Append the bash matches</b><pre>grep bash /etc/passwd &gt;&gt; accounts.txt</pre><p>The nologin lines stay. The bash lines go underneath. Running this again adds duplicates.</p><b>3. See both sets of lines</b><pre>cat accounts.txt</pre><p>grep reads the file on the left of the arrow. The shell writes to the file on the right. Keep /etc/passwd on the left.</p>`:''}</details>${title==='Find files by owner'?`<details id=more><summary>Next step · Save and append your results</summary>
+ $('card').innerHTML=`<div class=row><span class=label>${topic} &nbsp; / &nbsp; ${j+1} of ${queue.length}</span><span class="tag push" id=badge></span><button id=star></button></div><div class=bar><div style="width:${100*queue.filter(done).length/queue.length}%"></div></div><span id=level class=stage>${levels[D[i][7]]}</span><h1>${title}</h1>${topic==='Scripting'?'<p class=lab>Work in ~/rhcsa-desk · Write each script in vi</p>':''}${['LVM & disks','Filesystems','Boot & maintenance','Network & SSH','Software','Firewall & SELinux','Mixed practice','Users & security','Services'].includes(topic)&&D[i][7]>1?'<div class=risk>Disposable lab VM only · Snapshot first. '+(['LVM & disks','Filesystems'].includes(topic)||title.includes('storage')?'Verify the spare disk in Proxmox. Formatting erases data. Follow the storage tasks in order.':'Read the prerequisites and substitute your own values.')+'</div>':''}<p id=prompt></p><details><summary>Hint</summary><div class=hint id=hint></div></details>${storageCard(i)}<details id=sol><summary>Show solution</summary><div id=lesson>${solution(i)}</div>${title==='Search account records'?`<hr><h3>Save the matches to a practice file</h3><p><b>One arrow replaces. Two arrows add more.</b> Both create the file if it’s missing.</p><b>1. Replace the contents of accounts.txt</b><pre>grep nologin /etc/passwd &gt; accounts.txt</pre><p>Only the matching lines go into accounts.txt. Anything previously in that file is erased.</p><b>2. Append the bash matches</b><pre>grep bash /etc/passwd &gt;&gt; accounts.txt</pre><p>The nologin lines stay. The bash lines go underneath. Running this again adds duplicates.</p><b>3. See both sets of lines</b><pre>cat accounts.txt</pre><p>grep reads the file on the left of the arrow. The shell writes to the file on the right. Keep /etc/passwd on the left.</p>`:''}</details>${title==='Find files by owner'?`<details id=more><summary>Next step · Save and append your results</summary>
 <p>Work in your practice folder. You’re saving a list of paths. The files in /etc stay where they are.</p>
 <b>1. List root-owned files</b><pre>find /etc -user root -type f</pre>
 <p>Start in /etc. Keep items owned by root. The f means regular files. Without -type f you’ll also see directories and other entries.</p>
@@ -265,7 +286,7 @@ function draw(){
  questions.forEach(([v,g,id],j)=>$('qpick').add(new Option((j+1)+' · '+v+' · '+row(id)[1]+(s.marks[j]==='done'?' ✓':s.marks[j]?' ★':''),j,false,j===s.j)))
  $('where').textContent='VM '+node+' / '+group+' / '+(s.j+1)+' of '+questions.length
  $('question').textContent=d[1];$('goal').textContent=n===41?'Write ~/services.sh to '+d[2].toLowerCase()+' Test with sshd and chronyd.':d[2]
- $('qhint').textContent=d[4];$('clue').open=$('worked').open=false
+ $('mockDisk').innerHTML=typeof n==='number'?storageCard(n):''; $('qhint').textContent=d[4];$('clue').open=$('worked').open=false
  $('ans').innerHTML=typeof n==='number'?solution(n):block('Worked example',d[5])+'<p>'+esc(d[6])+'</p>'
  if(n===116)$('ans').innerHTML+=[66,67,68,69,70,74,71].map(k=>'<h3>'+D[k][1]+'</h3>'+solution(k)).join('')
  $('prevQ').disabled=!s.j;$('nextQ').disabled=s.j===questions.length-1
@@ -302,7 +323,7 @@ else $('openLive').addEventListener('click',()=>{$('exam').hidden=true;$('studyP
 if(location.hostname==='127.0.0.1'&&location.port==='8731'){
  const auth=location.hash.slice(1)
  if(auth){
- $('controls').hidden=false;$('vmInfo').textContent='Controller enabled. Both dedicated clones must be stopped.'
+ $('controls').hidden=location.search!=='?snapshots';$('vmInfo').textContent=location.search==='?snapshots'?'Controller enabled. Both dedicated clones must be stopped.':'Storage checks enabled. VM resets disabled.'
  for(const action of ['capture','restore'])$(action).onclick=async()=>{
  const c=context(),kind=$('scope').value
  if(!c&&kind!=='b')return alert('Select an exercise first.')

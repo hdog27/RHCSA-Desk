@@ -27,3 +27,12 @@ class Safety(unittest.TestCase):
             with self.assertRaises(ValueError):
                 controller.pair(['900','901'],'restore deskbase')
             self.assertNotIn('rollback',calls)
+
+class Grading(unittest.TestCase):
+    def test_storage(self):
+        with patch.object(controller.subprocess,'run') as run:
+            run.return_value.stdout=b'LVM1-1111?00011110000\n'
+            self.assertEqual(controller.storage()[0],200)
+            self.assertEqual(run.call_args.args[0][-3:],['desk-b','python3','-'])
+            run.return_value.stdout=b'other text'
+            self.assertEqual(controller.storage()[0],503)

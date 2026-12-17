@@ -19,6 +19,20 @@ Use that same window to SSH to your existing RHEL VM as usual. No port forwardin
 - **Reset progress** clears browser marks for a question, its module or all modules in the selected view. It keeps bookmarks and the mock clock. To clear a finished mock, start a fresh attempt.
 - Browser data depends on the profile and page location. Export before moving or updating. Export covers Study only. Avoid editing the same session in multiple tabs.
 
+## Check my work for LVM
+
+Open an LVM exercise or the mock storage tasks and expand **Check my work · LVM**. These checks expect the exercise layout on B with one 4 GiB spare. The script reads disk metadata, mount state, active swap and fstab. It does not execute typed answers. A UUID entry is one check. Reboot and check the mount again to prove persistence.
+
+**Offline** — Copy storage.py to the VM before isolating it. Run `sudo python3 storage.py` from that directory after each attempt. Enter the resulting LVM1 code in Desk and click Read result. The code contains only check outcomes and can be typed from the console.
+
+**One-click over SSH** — On a reachable practice VM use a regular account. On Windows set an OpenSSH alias called desk-b for that account and VM, verify its host key and confirm `ssh desk-b hostname` works with key authentication. With Python 3.10+ installed on Windows, from the project directory run
+
+```powershell
+$desk = Start-Process python -ArgumentList 'controller.py' -PassThru -WindowStyle Hidden
+```
+
+Use the browser page it opens. Click Check desk-b over SSH. The loopback controller sends the bundled read-only storage.py to python3 on the guest. No password is stored and no guest service is needed. Without a visible logical volume an unprivileged check may report an unknown group. Use the offline method for that case. Keep the private controller URL to yourself. Stop it with `Stop-Process -Id $desk.Id`. No Proxmox configuration is needed for grading. This launch mode disables VM resets. The isolated exam bridge deliberately has no direct Windows SSH path.
+
 ## Prepare an offline paper once
 
 Keep the existing simulator VM separate. Use two fresh disposable RHEL 10 VMs with distinct machine IDs and SSH host keys. Never do this on your Proxmox host, normal SSH target or an important guest. Only use test data. Have an editable GRUB menu and console access. Prepare software before isolating the machines.
@@ -83,4 +97,4 @@ Open http://localhost:8200/ and choose Open Practice desk → Live lab. Keep typ
 
 ## Testing
 
-Run `python -m unittest test_controller` in this directory for mocked checkpoint safeguards. No physical Proxmox host or RHEL guest is used by those tests. Validate on expendable clones before relying on automation.
+Run `python -m unittest` in this directory for mocked checkpoint safeguards. No physical Proxmox host or RHEL guest is used by those tests. Validate on expendable clones before relying on automation.
