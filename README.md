@@ -1,6 +1,6 @@
 # RHCSA Desk
 
-Practice RHEL 10 one task at a time. This independent project includes 118 study exercises, a 19-task two-VM mock and an optional bridge to the [RHCSA simulator](https://github.com/ambawatyuvaraj/rhcsa-exam-simulator). The mock uses original scenarios inspired by the [public EX200 objectives](https://www.redhat.com/en/services/training/ex200-red-hat-certified-system-administrator-rhcsa-exam). Its topology, timing and tasks are practice choices. It cannot predict any particular exam.
+Practice RHEL 10 one task at a time. This independent project includes 141 study exercises, a 19-task two-VM mock and an optional bridge to the [RHCSA simulator](https://github.com/ambawatyuvaraj/rhcsa-exam-simulator). The mock uses original scenarios inspired by the [public EX200 objectives](https://www.redhat.com/en/services/training/ex200-red-hat-certified-system-administrator-rhcsa-exam). Its topology, timing and tasks are practice choices. It cannot predict any particular exam.
 
 ## Start here on Windows
 
@@ -14,6 +14,7 @@ start .\Desk.html
 
 Use that same window to SSH to your existing RHEL VM as usual. No port forwarding, server, administrator privileges or simulator changes are needed for Study or Mock. Next time double-click Desk.html. Without Git, use Code → Download ZIP and extract it first.
 
+- **EX200 objectives** links each published skill to worked exercises. For firewall practice start with the active zone, then compare live and saved rules, close a port, and try the two-host HTTP repair. Community study sources are linked in the map.
 - **Study** lets you jump between topics. A star saves a bookmark. Show solution queues another try. Press Done when you can repeat it from memory.
 - **Mock exam** runs for three hours, including time spent away from the page. The clock starts only when you confirm. It runs on Windows so guest reboots won't interrupt it. At zero you can review. Opened solutions are recorded. Finish early to start another attempt.
 - **Reset progress** clears browser marks for a question, its module or all modules in the selected view. It keeps bookmarks and the mock clock. To clear a finished mock, start a fresh attempt.
