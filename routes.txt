@@ -1,0 +1,20 @@
+        if u.path in ("/practice-desk","/desk-paper"):
+            if not is_practice():
+                self._send("Practice only", code=403)
+                return
+            if u.path == "/practice-desk":
+                self._send(DESK_CONTENT)
+                return
+            import hashlib
+            ds=load_session()
+            items=[]
+            for e in paper(ds):
+                tid=e["id"]
+                if not TASK_ID.fullmatch(tid):
+                    continue
+                m=meta(tid)
+                items.append(dict(e,name=m["TASK_TITLE"],domain=m["TASK_DOMAIN"],
+                                  points=m["TASK_POINTS"],prompt=prompt_text(tid)))
+            version=hashlib.sha256(json.dumps([ds.get("start"),ds.get("exam"),items],sort_keys=True).encode()).hexdigest()
+            self._send(json.dumps(dict(tasks=items,exam=ds.get("exam"),version=version)),"application/json")
+            return
